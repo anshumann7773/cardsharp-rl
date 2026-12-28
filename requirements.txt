@@ -1,0 +1,8 @@
+torch>=2.6
+transformers>=5.0
+trl>=1.20
+peft>=0.19
+datasets
+pandas
+huggingface_hub
+pytest
