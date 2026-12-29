@@ -34,8 +34,28 @@ stopped.
 
 ![Share of hands where all eight tries earned the same: 40% at the start, close to 100% from step 40](docs/img/collapse.svg)
 
-`explore.py` is the next attempt. It pays the model a small bonus for staying undecided, so the tries keep differing.
-It is tested but has not had its full training run yet, so it has no score here.
+`explore.py` is the second attempt. It pays the model a small bonus for staying undecided, so the tries keep differing.
+Three sizes of bonus were tried on practice hands for 150 steps each, and the best one was then trained in full.
+
+That failed too, because of a mistake in the check. `explore.py` writes the `<move>` tag for the model, but the check
+expected the model to write it. Models that had simply forgotten the tag scored close to zero, and the wrong bonus won:
+
+| Bonus | Score in the check | Score if only the word counts |
+| ---: | ---: | ---: |
+| 0.05 (picked) | 10.8% | 51.4% |
+| 0.1 | 8.5% | 51.0% |
+| 0.2 | 0.0% | 52.1% |
+| The fixed habit | | 46.7% |
+
+These are the 798 practice hands, where the fixed habit is weaker than on the test hands. All three had begun to look at
+the cards. The smallest bonus then turned into the fixed habit in the full run: 40.6% on the test hands, or 52.0% if only
+the word counts.
+
+Rewards on top of the best version did not help either: 72.7%, against 74.1% before. The two differ on 189 hands,
+108 to 81, which may be chance (p = 0.06).
+
+The check is fixed (`--tag`), and the scores from before the fix are in `results/untagged/`. The larger bonus has not
+had a full run yet.
 
 ## The data, and a leak
 
@@ -67,7 +87,7 @@ pip install -r requirements.txt
 python prepare.py                 # download the hands, make the splits
 python -m pytest -q
 ./run_all.sh                      # every result above, about 5 hours on one L4 GPU
-./run_more.sh                     # the next attempt, explore.py
+./run_more.sh                     # the second attempt, explore.py
 python page.py                    # rebuild the page from the results
 ```
 
