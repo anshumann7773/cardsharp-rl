@@ -47,4 +47,4 @@ python evaluate.py --name rl_think --think --adapter runs/rl_think
 
 Training needs a GPU.
 
-I built this project with the help of an AI coding assistant.
+Built with help from AI tools.
