@@ -1,11 +1,13 @@
 """Train on the solved hands: ordinary training (sft) or reinforcement learning (rl)."""
 import argparse
 import json
+from pathlib import Path
 
 import torch
 from datasets import Dataset
 from peft import LoraConfig
 from transformers import AutoTokenizer
+from transformers.trainer_utils import get_last_checkpoint
 from trl import GRPOConfig, GRPOTrainer, SFTConfig, SFTTrainer
 
 from cardsharp.score import question, reward
@@ -29,6 +31,8 @@ def main():
     if a.way == "sft" and a.think:
         p.error("the data has no written reasoning to copy, so sft can't use --think")
     gpu = torch.cuda.is_available()
+    # a T4 claims to support bf16 but only imitates it, very slowly
+    bf16 = gpu and torch.cuda.get_device_capability()[0] >= 8
     tok = AutoTokenizer.from_pretrained(a.model, padding_side="left")
     rows = [json.loads(line) for line in open("data/train.jsonl")]
     data = []
@@ -42,9 +46,9 @@ def main():
             item |= {"answer": r["answer"], "legal": r["legal"]}
         data.append(item)
     shared = dict(output_dir=a.out, max_steps=a.steps, per_device_train_batch_size=a.hands, learning_rate=a.lr,
-                  warmup_steps=min(20, a.steps // 10), logging_steps=5, save_steps=100, save_total_limit=2,
-                  fp16=gpu, bf16=False, use_cpu=not gpu, gradient_checkpointing=True, report_to="none", seed=0,
-                  model_init_kwargs={"dtype": torch.float16 if gpu else torch.float32})
+                  warmup_steps=min(20, a.steps // 10), logging_steps=5, save_steps=50, save_total_limit=2,
+                  fp16=gpu and not bf16, bf16=bf16, use_cpu=not gpu, gradient_checkpointing=True, report_to="none", seed=0,
+                  model_init_kwargs={"dtype": torch.bfloat16 if bf16 else torch.float32})
     lora = LoraConfig(r=16, lora_alpha=32, target_modules="all-linear", task_type="CAUSAL_LM")
     if a.way == "sft":
         trainer = SFTTrainer(model=a.model, args=SFTConfig(max_length=768, **shared), peft_config=lora,
@@ -55,7 +59,7 @@ def main():
                             **{**shared, "per_device_train_batch_size": a.hands * a.tries})
         trainer = GRPOTrainer(model=a.model, args=config, reward_funcs=solver_reward, peft_config=lora,
                               train_dataset=Dataset.from_list(data), processing_class=tok)
-    trainer.train()
+    trainer.train(resume_from_checkpoint=get_last_checkpoint(a.out) if Path(a.out).exists() else None)
     trainer.save_model(a.out)
     trainer.state.save_to_json(f"{a.out}/history.json")
 

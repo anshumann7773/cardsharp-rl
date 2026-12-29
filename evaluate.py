@@ -56,8 +56,9 @@ def main():
     p.add_argument("--name", required=True)
     a = p.parse_args()
     tok = AutoTokenizer.from_pretrained(a.model, padding_side="left")
-    dtype = torch.float16 if torch.cuda.is_available() else torch.float32
-    model = AutoModelForCausalLM.from_pretrained(a.model, dtype=dtype, device_map="auto" if torch.cuda.is_available() else None)
+    gpu = torch.cuda.is_available()
+    dtype = torch.float32 if not gpu else torch.bfloat16 if torch.cuda.get_device_capability()[0] >= 8 else torch.float16
+    model = AutoModelForCausalLM.from_pretrained(a.model, dtype=dtype).to("cuda" if gpu else "cpu")
     if a.adapter:
         from peft import PeftModel
         model = PeftModel.from_pretrained(model, a.adapter).merge_and_unload()
