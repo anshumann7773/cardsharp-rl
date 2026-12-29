@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cardsharp</title>
+<meta name="description" content="Play ten poker hands against a small AI that learned the game.">
+<link rel="preload" href="jost.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Cardsharp</h1>
+  <dl id="tally" aria-label="Score"></dl>
+</header>
+
+<main id="table">
+  <section class="cards" aria-label="Cards">
+    <div id="board" class="board"></div>
+    <div id="yours" class="yours"></div>
+  </section>
+  <section class="play">
+    <div id="story" class="story"></div>
+    <div id="moves" class="moves" role="group" aria-label="Your move"></div>
+    <div id="after" class="after" aria-live="polite"></div>
+  </section>
+</main>
+
+<section class="about">
+  <h2>How it learned</h2>
+  <div class="about-text">
+    <p>Cardsharp is a language model with 1.7 billion parameters, small enough for a laptop. It studied 37,326 poker
+      hands for which a solver, a program that works out near-perfect play, had found the best move. The hands on
+      this page were kept out of its training.</p>
+    <p>Learning from rewards alone went wrong in a way worth seeing. After about 40 steps the model always made the
+      same move on a hand, so it had nothing left to compare. It ended up checking when that was free and
+      calling almost everything else, which scores no better than a fixed habit that never looks at the cards (52%).</p>
+    <p><a href="https://github.com/anshumann7773/cardsharp-rl">Read the code and the full results</a></p>
+  </div>
+  <figure>
+    <figcaption>How often each version finds the solver’s move on 1,958 unseen hands</figcaption>
+    <div id="bars"></div>
+  </figure>
+</section>
+<script src="game.js" type="module"></script>
+</body>
+</html>
