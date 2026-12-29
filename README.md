@@ -2,6 +2,8 @@
 
 A small language model learned poker. Play ten hands against it and see who finds the solver's move more often.
 
+**[Play it in your browser](https://anshumann7773.github.io/cardsharp-rl/)**
+
 ![A hand after both players have moved: you folded, Cardsharp and the solver called](docs/img/hand.png)
 
 Every hand on the page was kept out of the training. The moves shown for Cardsharp are the model's own answers on
