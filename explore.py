@@ -40,6 +40,9 @@ def main():
     random.seed(0)
     torch.manual_seed(0)
     out, gpu = Path(a.out), torch.cuda.is_available()
+    # a T4 only imitates bf16, very slowly; fp16 needs its gradients scaled so that small ones survive
+    half = torch.bfloat16 if gpu and torch.cuda.get_device_capability()[0] >= 8 else torch.float16
+    scaler = torch.amp.GradScaler("cuda", enabled=gpu and half == torch.float16)
     state_file = out / "state.pt"
     state = torch.load(state_file, map_location="cpu") if state_file.exists() else None
     tok = AutoTokenizer.from_pretrained(a.model, padding_side="left")
@@ -47,7 +50,7 @@ def main():
     head = tok.encode("<move>", add_special_tokens=False)
     assert all(w[:len(head)] == head for w in words) and len({w[len(head)] for w in words}) == len(ACTIONS)
     first = torch.tensor([w[len(head)] for w in words])
-    model = AutoModelForCausalLM.from_pretrained(a.model, dtype=torch.bfloat16 if gpu else torch.float32)
+    model = AutoModelForCausalLM.from_pretrained(a.model, dtype=half if gpu else torch.float32)
     model.to("cuda" if gpu else "cpu")
     model.gradient_checkpointing_enable()
     model.enable_input_require_grads()
@@ -75,7 +78,7 @@ def main():
                                          tokenize=False, add_generation_prompt=True, enable_thinking=False)
                  + "<move>" for r in part]
         x = tok(chats, return_tensors="pt", padding=True).to(model.device)
-        with torch.autocast(model.device.type, torch.bfloat16, enabled=gpu):
+        with torch.autocast(model.device.type, half if gpu else torch.bfloat16, enabled=gpu):
             logits = model(**x, logits_to_keep=1).logits[:, -1]
         logp = logits[:, first.to(logits.device)].float().log_softmax(1)
         moves = torch.multinomial(logp.detach().exp(), a.tries, replacement=True)
@@ -85,9 +88,11 @@ def main():
         warm = min(1, (at + 1) / 20) * (1 - at / a.steps)
         for g in best.param_groups:
             g["lr"] = a.lr * warm
-        loss.backward()
+        scaler.scale(loss).backward()
+        scaler.unscale_(best)
         torch.nn.utils.clip_grad_norm_(weights, 1.0)
-        best.step()
+        scaler.step(best)
+        scaler.update()
         best.zero_grad()
         at += 1
         same = (got == got[:, :1]).all(1).float().mean().item()

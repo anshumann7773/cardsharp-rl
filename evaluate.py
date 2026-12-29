@@ -16,9 +16,9 @@ def read(path, count):
 
 
 @torch.no_grad()
-def answers(model, tok, rows, think, batch, new_tokens):
+def answers(model, tok, rows, think, batch, new_tokens, tag=""):
     chats = [tok.apply_chat_template([{"role": "user", "content": question(r["situation"], r["legal"], think)}],
-                                     tokenize=False, add_generation_prompt=True, enable_thinking=False) for r in rows]
+                                     tokenize=False, add_generation_prompt=True, enable_thinking=False) + tag for r in rows]
     order = sorted(range(len(rows)), key=lambda i: len(chats[i]))
     replies = [None] * len(rows)
     for at in range(0, len(order), batch):
@@ -27,7 +27,7 @@ def answers(model, tok, rows, think, batch, new_tokens):
         y = model.generate(**x, max_new_tokens=new_tokens, do_sample=False,
                            pad_token_id=tok.pad_token_id, temperature=None, top_p=None, top_k=None)
         for i, text in zip(part, tok.batch_decode(y[:, x["input_ids"].shape[1]:], skip_special_tokens=True)):
-            replies[i] = text
+            replies[i] = tag + text
         print(f"{at + len(part)}/{len(rows)}", flush=True)
     return replies
 
@@ -52,6 +52,7 @@ def main():
     p.add_argument("--data", default="data/test.jsonl")
     p.add_argument("--count", type=int)
     p.add_argument("--think", action="store_true")
+    p.add_argument("--tag", action="store_true", help="write <move> for the model, as explore.py does")
     p.add_argument("--batch", type=int, default=32)
     p.add_argument("--name", required=True)
     a = p.parse_args()
@@ -63,8 +64,8 @@ def main():
         from peft import PeftModel
         model = PeftModel.from_pretrained(model, a.adapter).merge_and_unload()
     rows, start = read(a.data, a.count), time.time()
-    replies = answers(model.eval(), tok, rows, a.think, a.batch, 160 if a.think else 12)
-    result = {"model": a.model, "adapter": a.adapter, "think": a.think, "data": a.data,
+    replies = answers(model.eval(), tok, rows, a.think, a.batch, 160 if a.think else 12, "<move>" if a.tag else "")
+    result = {"model": a.model, "adapter": a.adapter, "think": a.think, "tag": a.tag, "data": a.data,
               **summary(rows, replies), "seconds": round(time.time() - start)}
     print(json.dumps(result, indent=1))
     Path("results").mkdir(exist_ok=True)
