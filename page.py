@@ -38,7 +38,7 @@ def tell(text, me, them=None):
 
 def hand(row):
     lines = row["situation"].split("\n")
-    find = {l.split(":")[0]: l.split(": ", 1)[1] for l in lines if ": " in l}
+    find = {line.split(":")[0]: line.split(": ", 1)[1] for line in lines if ": " in line}
     out = {"stage": row["stage"], "board": [], "story": [], "legal": row["legal"], "answer": row["answer"],
            "pot": float(re.search(r"The pot is ([\d.]+)", row["situation"])[1])}
     before = find["Before the flop"]

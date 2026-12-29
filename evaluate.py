@@ -18,7 +18,8 @@ def read(path, count):
 @torch.no_grad()
 def answers(model, tok, rows, think, batch, new_tokens, tag=""):
     chats = [tok.apply_chat_template([{"role": "user", "content": question(r["situation"], r["legal"], think)}],
-                                     tokenize=False, add_generation_prompt=True, enable_thinking=False) + tag for r in rows]
+                                     tokenize=False, add_generation_prompt=True, enable_thinking=False) + tag
+             for r in rows]
     order = sorted(range(len(rows)), key=lambda i: len(chats[i]))
     replies = [None] * len(rows)
     for at in range(0, len(order), batch):
@@ -58,7 +59,8 @@ def main():
     a = p.parse_args()
     tok = AutoTokenizer.from_pretrained(a.model, padding_side="left")
     gpu = torch.cuda.is_available()
-    dtype = torch.float32 if not gpu else torch.bfloat16 if torch.cuda.get_device_capability()[0] >= 8 else torch.float16
+    new = gpu and torch.cuda.get_device_capability()[0] >= 8  # an older GPU only imitates bf16
+    dtype = torch.bfloat16 if new else torch.float16 if gpu else torch.float32
     model = AutoModelForCausalLM.from_pretrained(a.model, dtype=dtype).to("cuda" if gpu else "cpu")
     if a.adapter:
         from peft import PeftModel

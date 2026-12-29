@@ -47,7 +47,8 @@ def main():
         data.append(item)
     shared = dict(output_dir=a.out, max_steps=a.steps, per_device_train_batch_size=a.hands, learning_rate=a.lr,
                   warmup_steps=min(20, a.steps // 10), logging_steps=5, save_steps=50, save_total_limit=2,
-                  fp16=gpu and not bf16, bf16=bf16, use_cpu=not gpu, gradient_checkpointing=True, report_to="none", seed=0,
+                  fp16=gpu and not bf16, bf16=bf16, use_cpu=not gpu, gradient_checkpointing=True, report_to="none",
+                  seed=0,
                   model_init_kwargs={"dtype": torch.bfloat16 if bf16 else torch.float32})
     lora = LoraConfig(r=16, lora_alpha=32, target_modules="all-linear", task_type="CAUSAL_LM")
     if a.way == "sft":

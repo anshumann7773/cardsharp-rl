@@ -1,9 +1,10 @@
 import json
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
-from cardsharp.hands import action, canonical, legal, tell_postflop, tell_preflop
+from cardsharp.hands import action, canonical, legal, split, tell_postflop, tell_preflop
 from cardsharp.score import balanced_accuracy, question, read_move, reward
 
 
@@ -38,6 +39,26 @@ def test_always_folding_scores_a_quarter():
     assert balanced_accuracy(["fold"] * 8, ["fold"] * 5 + ["call", "check", "raise"]) == 0.25
 
 
+def test_the_same_flop_with_other_suits_stays_on_one_side():
+    flops = [[a + "s", b + "h", c + "d"] for a in "AKQJT98" for b in "AKQJT98" for c in "AKQJT98"]
+    other = str.maketrans("shd", "dch")
+    rows = [{"key": (i, k), "group": canonical(f), "legal": ["fold", "call"]} for i, flop in enumerate(flops)
+            for k, f in enumerate((flop, [c.translate(other) for c in flop]))]
+    table = split(pd.DataFrame(rows))
+    assert set(table.split) == {"train", "dev", "test"}
+    assert (table.groupby("group").split.nunique() == 1).all()
+
+
+@pytest.mark.parametrize("file", sorted(Path("results").glob("*.json")), ids=lambda p: p.stem)
+def test_every_published_score_follows_from_the_saved_answers(file):
+    saved, hands = json.loads(file.read_text()), json.loads(Path("docs/hands.json").read_text())
+    if "replies" not in saved:
+        pytest.skip("not a score")
+    right = [read_move(r) == h["answer"] for r, h in zip(saved["replies"], hands, strict=True)]
+    assert sum(right) / len(right) == pytest.approx(saved["accuracy"])
+    assert f"{saved['accuracy']:.1%}" in Path("README.md").read_text()
+
+
 @pytest.mark.skipif(not Path("data/test.jsonl").exists(), reason="run prepare.py first")
 def test_no_leaks():
     parts = {p: [json.loads(x) for x in open(f"data/{p}.jsonl")] for p in ("train", "dev", "test")}
@@ -51,7 +72,6 @@ def test_no_leaks():
 
 
 def test_exploring_pays_and_only_better_tries_are_pushed_up():
-    import pytest
     torch = pytest.importorskip("torch")
     pytest.importorskip("peft")
     from explore import policy_loss
