@@ -81,7 +81,7 @@ figcaption { color: var(--bark); margin-bottom: 1.25rem; }
   .play { min-height: 0; max-width: none; }
   .story { grid-template-columns: 1fr; gap: 0; font-size: 1rem; line-height: 1.4; }
   .story span { font-size: .9375rem; } .story div + span { margin-top: .5rem; }
-  .moves { margin-top: 1.25rem; min-height: 8rem; justify-content: space-between; }
+  .moves { margin-top: 1.25rem; min-height: 8rem; }
   .about { padding-top: 3.5rem; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }

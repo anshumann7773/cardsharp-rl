@@ -7,7 +7,7 @@ A small language model learned poker. Play ten hands against it and see who find
 ![A hand after both players have moved: you folded, Cardsharp and the solver called](docs/img/hand.png)
 
 Every hand on the page was kept out of the training. The moves shown for Cardsharp are the model's own answers on
-those hands, saved in `results/`.
+those hands, saved in `results/`. The tests recompute the scores of all six trained and untrained versions from them.
 
 ## Results
 
@@ -36,28 +36,11 @@ stopped.
 
 ![Share of hands where all eight tries earned the same: 40% at the start, close to 100% from step 40](docs/img/collapse.svg)
 
-`explore.py` is the second attempt. It pays the model a small bonus for staying undecided, so the tries keep differing.
-Three sizes of bonus were tried on practice hands for 150 steps each, and the best one was then trained in full.
-
-That failed too, because of a mistake in the check. `explore.py` writes the `<move>` tag for the model, but the check
-expected the model to write it. Models that had simply forgotten the tag scored close to zero, and the wrong bonus won:
-
-| Bonus | Score in the check | Score if only the word counts |
-| ---: | ---: | ---: |
-| 0.05 (picked) | 10.8% | 51.4% |
-| 0.1 | 8.5% | 51.0% |
-| 0.2 | 0.0% | 52.1% |
-| The fixed habit | | 46.7% |
-
-These are the 798 practice hands, where the fixed habit is weaker than on the test hands. All three had begun to look at
-the cards. The smallest bonus then turned into the fixed habit in the full run: 40.6% on the test hands, or 52.0% if only
-the word counts.
-
-Rewards on top of the best version did not help either: 72.7%, against 74.1% before. The two differ on 189 hands,
-108 to 81, which may be chance (p = 0.06).
-
-The check is fixed (`--tag`), and the scores from before the fix are in `results/untagged/`. The larger bonus has not
-had a full run yet.
+`explore.py` is the second attempt: it pays the model a small bonus for staying undecided. It failed too, partly because
+of a mistake in my check, which rejected good settings over a missing tag and picked a weak one. On the test hands it
+scored 40.6%, or 52.0% if the tag is ignored. Rewards on top of the best version gave 72.7%, no better than the 74.1%
+it started from. The check is fixed, but the better setting has not had a full run yet.
+[The details](results/README.md)
 
 ## The data, and a leak
 
@@ -66,7 +49,7 @@ The hands come from [PokerBench](https://huggingface.co/datasets/RZ412/PokerBenc
 
 79.5% of its official pre-flop test hands are also in its training set, if you ignore which suit is called what.
 A model could remember those instead of learning poker. So this project makes its own test set: whole flops, and
-whole pre-flop betting lines, are kept out of training. `tests/` checks that nothing crosses over.
+whole pre-flop betting lines, are kept out of training.
 
 ## What the score leaves out
 
