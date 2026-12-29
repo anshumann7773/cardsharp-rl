@@ -48,3 +48,31 @@ def test_no_leaks():
         for r in rows:
             assert r["answer"] in r["legal"]
             assert "nan" not in question(r["situation"], r["legal"], True)
+
+
+def test_exploring_pays_and_only_better_tries_are_pushed_up():
+    import pytest
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("peft")
+    from explore import policy_loss
+    raw = torch.zeros(1, 4, requires_grad=True)
+    loss, entropy = policy_loss(raw.log_softmax(1), torch.tensor([[0, 1]]), torch.tensor([[1.0, 0.0]]), 0.0)
+    loss.backward()
+    assert raw.grad[0, 0] < 0 < raw.grad[0, 1]
+    assert entropy.item() == pytest.approx(1.3863, abs=1e-3)
+    raw = torch.tensor([[3.0, 0.0, 0.0, 0.0]], requires_grad=True)
+    policy_loss(raw.log_softmax(1), torch.tensor([[0, 0]]), torch.tensor([[1.0, 1.0]]), 0.1)[0].backward()
+    assert raw.grad[0, 0] > 0
+
+
+def test_the_page_tells_a_hand_from_your_seat():
+    from page import hand
+    got = hand({"stage": "turn", "legal": ["fold", "call", "raise"], "answer": "call", "situation":
+                "Six players, 100 chips each. Two are left, and you act last on every street.\n"
+                "Your cards: ace of diamonds, 10 of spades.\nBefore the flop: SB raises to 3 chips, BB calls.\n"
+                "Flop: 10 of hearts, 3 of spades, 2 of diamonds.\n"
+                "Flop betting: the first player checks, the last player checks.\n"
+                "Turn: ace of clubs. Betting: the first player bets 12.\nThe pot is 18 chips."})
+    assert got["you"] == ["Ad", "Ts"] and got["board"] == ["Th", "3s", "2d", "Ac"] and got["pot"] == 18
+    assert got["story"] == [["Before the flop", "Small blind raises to 3, you call"],
+                            ["Flop", "They check, you check"], ["Turn", "They bet 12"]]
